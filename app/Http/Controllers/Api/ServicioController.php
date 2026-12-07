@@ -1,0 +1,390 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\ViajeService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use App\Models\SancionConductor;
+use App\Models\UbicacionConductor;
+use Throwable;
+
+class ServicioController extends Controller
+{
+    protected ViajeService $viajeService;
+
+    public function __construct(ViajeService $viajeService)
+    {
+        $this->viajeService = $viajeService;
+    }
+
+    /**
+     * Listar los viajes del usuario autenticado.
+     */
+    public function index(Request $request)
+    {
+        $viajes = $this->viajeService->listarViajes($request->user());
+
+        return response()->json([
+            'ok' => true,
+            'mensaje' => 'Viajes consultados correctamente.',
+            'viajes' => $viajes,
+        ], 200);
+    }
+
+    /**
+     * Crear una solicitud de viaje.
+     */
+    public function store(Request $request)
+    {
+        $datos = $request->validate([
+            'origen_direccion' => ['required', 'string', 'max:255'],
+            'origen_latitud' => ['required', 'numeric', 'between:-90,90'],
+            'origen_longitud' => ['required', 'numeric', 'between:-180,180'],
+
+            'destino_direccion' => ['required', 'string', 'max:255'],
+            'destino_latitud' => ['required', 'numeric', 'between:-90,90'],
+            'destino_longitud' => ['required', 'numeric', 'between:-180,180'],
+
+            'tipo_vehiculo' => [
+                'required',
+                Rule::in(['automovil', 'motocicleta']),
+            ],
+
+            'tarifa_propuesta' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        try {
+            $viaje = $this->viajeService->solicitarViaje(
+                $request->user(),
+                $datos
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Solicitud de viaje creada correctamente.',
+                'viaje' => $viaje,
+            ], 201);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible crear la solicitud de viaje.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Consultar un viaje específico.
+     */
+    public function show(Request $request, int $servicio)
+    {
+        try {
+            $viaje = $this->viajeService->obtenerViaje(
+                $request->user(),
+                $servicio
+            );
+
+            return response()->json([
+                'ok' => true,
+                'viaje' => $viaje,
+            ], 200);
+
+        } catch (Throwable $e) {
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+                throw $e;
+            }
+
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                return response()->json([
+                    'ok' => false,
+                    'mensaje' => 'El viaje no existe.',
+                ], 404);
+            }
+
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible consultar el viaje.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Cancelar un viaje.
+     */
+    public function cancelar(Request $request, int $servicio)
+    {
+        try {
+            $viaje = $this->viajeService->cancelarViaje(
+                $request->user(),
+                $servicio
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Viaje cancelado correctamente.',
+                'viaje' => $viaje,
+            ], 200);
+
+        } catch (Throwable $e) {
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+                throw $e;
+            }
+
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                return response()->json([
+                    'ok' => false,
+                    'mensaje' => 'El viaje no existe.',
+                ], 404);
+            }
+
+            if ($e instanceof \Illuminate\Validation\ValidationException) {
+                throw $e;
+            }
+
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible cancelar el viaje.',
+            ], 500);
+        }
+    }
+
+    /* =====================================================================
+     |  OFERTAS DEL CONDUCTOR (NUEVO)
+     * ===================================================================== */
+
+    /**
+     * Ofertas vigentes del conductor autenticado.
+     * GET /api/conductor/ofertas
+     */
+    public function ofertas(Request $request)
+    {
+        try {
+            $ofertas = $this->viajeService->listarOfertasConductor(
+                $request->user()
+            );
+
+            return response()->json([
+                'ok' => true,
+                'ofertas' => $ofertas,
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible consultar las ofertas.',
+            ], 500);
+        }
+    }
+
+    /**
+     * El conductor acepta una oferta.
+     * POST /api/ofertas/{oferta}/aceptar
+     */
+    public function aceptarOferta(Request $request, int $oferta)
+    {
+        try {
+            $viaje = $this->viajeService->aceptarOferta(
+                $request->user(),
+                $oferta
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Servicio aceptado correctamente.',
+                'viaje' => $viaje,
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'La oferta no existe.',
+            ], 404);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible aceptar la oferta.',
+            ], 500);
+        }
+    }
+
+    /**
+     * El conductor rechaza una oferta.
+     * POST /api/ofertas/{oferta}/rechazar
+     */
+    public function rechazarOferta(Request $request, int $oferta)
+    {
+        try {
+            $this->viajeService->rechazarOferta(
+                $request->user(),
+                $oferta
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Oferta rechazada.',
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'La oferta no existe o ya fue respondida.',
+            ], 404);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible rechazar la oferta.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Conectar al conductor y registrar su ubicación GPS.
+     */
+    public function conectar(Request $request)
+    {
+        $usuario = $request->user();
+
+        // Comprobar que tenga el rol de conductor.
+        if (!$usuario->roles()->where('nombre', 'conductor')->exists()) {
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No tienes un perfil de conductor habilitado.',
+                'disponible' => false,
+            ], 403);
+        }
+
+        // Comprobar si tiene una suspensión o inactivación vigente.
+        if ($this->tieneRestriccionActiva((int) $usuario->id)) {
+
+            // Desconectarlo si ya tenía ubicación registrada.
+            UbicacionConductor::where('usuario_id', $usuario->id)
+                ->update([
+                    'disponible' => false,
+                    'ultima_actualizacion' => now(),
+                ]);
+
+            return response()->json([
+                'ok' => false,
+                'codigo' => 'CUENTA_SUSPENDIDA',
+                'mensaje' => 'Tu cuenta ha sido suspendida temporalmente. Verifica los motivos comunicándote con el área de soporte.',
+                'disponible' => false,
+            ], 403);
+        }
+
+        $datos = $request->validate([
+            'latitud' => ['required', 'numeric', 'between:-90,90'],
+            'longitud' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        try {
+            $ubicacion = $this->viajeService->conectarConductor(
+                $usuario,
+                (float) $datos['latitud'],
+                (float) $datos['longitud']
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Conductor conectado correctamente.',
+                'ubicacion' => $ubicacion,
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible conectar al conductor.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Desconectar al conductor.
+     */
+    public function desconectar(Request $request)
+    {
+        try {
+            $this->viajeService->desconectarConductor(
+                $request->user()
+            );
+
+            return response()->json([
+                'ok' => true,
+                'mensaje' => 'Conductor desconectado correctamente.',
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'ok' => false,
+                'mensaje' => 'No fue posible desconectar al conductor.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Comprobar si el conductor tiene una sanción que le impide trabajar.
+     */
+    private function tieneRestriccionActiva(int $usuarioId): bool
+    {
+        // Finalizar suspensiones vencidas.
+        SancionConductor::where('usuario_id', $usuarioId)
+            ->where('tipo', 'suspension')
+            ->where('estado', 'activa')
+            ->whereNotNull('fecha_fin')
+            ->where('fecha_fin', '<=', now())
+            ->update([
+                'estado' => 'cumplida',
+            ]);
+
+        return SancionConductor::where('usuario_id', $usuarioId)
+            ->where('estado', 'activa')
+            ->where(function ($query) {
+                $query->where('tipo', 'inactivacion')
+                    ->orWhere(function ($subquery) {
+                        $subquery->where('tipo', 'suspension')
+                            ->where(function ($fechas) {
+                                $fechas->whereNull('fecha_fin')
+                                    ->orWhere('fecha_fin', '>', now());
+                            });
+                    });
+            })
+            ->exists();
+    }
+}
