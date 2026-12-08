@@ -1,7 +1,9 @@
 
 {
   "$schema": "https://schema.railpack.com",
+  "provider": "php",
   "buildAptPackages": [
+    "...",
     "curl",
     "gnupg",
     "unixodbc-dev",
@@ -14,6 +16,7 @@
   ],
   "deploy": {
     "aptPackages": [
+      "...",
       "unixodbc"
     ]
   },
