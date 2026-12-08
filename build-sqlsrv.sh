@@ -2,19 +2,30 @@
 #!/bin/bash
 set -eux
 
-# Repositorio oficial de Microsoft para Debian 13
-curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
-  | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+# Repositorio oficial Microsoft para Debian 13
+install -d -m 755 /etc/apt/keyrings
 
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/debian/13/prod trixie main" \
+curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+  | gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg
+
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/13/prod trixie main" \
   > /etc/apt/sources.list.d/microsoft-prod.list
 
 apt-get update
-ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
 
-# Instalar extensiones compatibles con PHP 8.4
-pecl install sqlsrv
-pecl install pdo_sqlsrv
+ACCEPT_EULA=Y apt-get install -y msodbcsql18
 
-echo "extension=sqlsrv.so" > /usr/local/etc/php/conf.d/20-sqlsrv.ini
-echo "extension=pdo_sqlsrv.so" >> /usr/local/etc/php/conf.d/20-sqlsrv.ini
+# Instalar PIE
+curl -fL \
+  https://github.com/php/pie/releases/latest/download/pie.phar \
+  -o /usr/local/bin/pie
+
+chmod +x /usr/local/bin/pie
+
+# Instalar los controladores oficiales
+pie install microsoft/sqlsrv
+pie install microsoft/pdo_sqlsrv
+
+# Comprobar instalación
+php --ri sqlsrv
+php --ri pdo_sqlsrv
