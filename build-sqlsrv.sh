@@ -1,10 +1,13 @@
 #!/bin/bash
 set -eux
 
-curl -fsSL -o /tmp/packages-microsoft-prod.deb \
-  https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb
-dpkg -i /tmp/packages-microsoft-prod.deb
-rm -f /tmp/packages-microsoft-prod.deb
+install -d -m 755 /etc/apt/keyrings
+
+curl -fsSL https://packages.microsoft.com/keys/microsoft-2025.asc \
+  | gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg
+
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/13/prod trixie main" \
+  > /etc/apt/sources.list.d/microsoft-prod.list
 
 apt-get update
 ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
