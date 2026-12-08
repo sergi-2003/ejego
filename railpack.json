@@ -2,7 +2,6 @@
 {
   "$schema": "https://schema.railpack.com",
   "buildAptPackages": [
-    "...",
     "curl",
     "gnupg",
     "unixodbc-dev",
@@ -15,13 +14,13 @@
   ],
   "deploy": {
     "aptPackages": [
-      "...",
       "unixodbc"
     ]
   },
   "steps": {
-    "sqlsrv-drivers": {
+    "build": {
       "commands": [
+        "...",
         "bash build-sqlsrv.sh"
       ]
     }
