@@ -1,0 +1,19 @@
+
+{
+  "$schema": "https://schema.railpack.com",
+  "buildAptPackages": [
+    "curl",
+    "gnupg",
+    "unixodbc-dev",
+    "build-essential",
+    "autoconf",
+    "make",
+    "g++",
+    "pkg-config"
+  ],
+  "deploy": {
+    "aptPackages": [
+      "unixodbc"
+    ]
+  }
+}
