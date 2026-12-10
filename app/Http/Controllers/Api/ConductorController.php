@@ -82,6 +82,7 @@ class ConductorController extends Controller
     }
 
 
+
 public function subirDocumento(Request $request)
 {
     $usuario = $request->user();
@@ -120,9 +121,32 @@ public function subirDocumento(Request $request)
 
     $archivo = $request->file('archivo');
 
+    // Guardar el archivo en el disco público privado del servidor.
     $ruta = $archivo->store(
         'documentos_conductor/' . $usuario->id,
         'public'
+    );
+
+    // DIAGNÓSTICO: comprobar dónde y cómo se guardó.
+    \Illuminate\Support\Facades\Log::info(
+        'EJEGO_DIAGNOSTICO_SUBIDA_DOCUMENTO',
+        [
+            'servidor' => gethostname(),
+            'proceso' => getmypid(),
+            'usuario_id' => $usuario->id,
+            'tipo_documento' => $datos['tipo_documento'],
+            'disco' => config('filesystems.disks.public.root'),
+            'ruta_guardada' => $ruta,
+            'archivo_temporal_existe' => is_file(
+                $archivo->getRealPath()
+            ),
+            'archivo_guardado_existe' => $ruta
+                ? Storage::disk('public')->exists($ruta)
+                : false,
+            'ruta_absoluta' => $ruta
+                ? Storage::disk('public')->path($ruta)
+                : null,
+        ]
     );
 
     if (!$ruta) {
@@ -136,13 +160,17 @@ public function subirDocumento(Request $request)
             'usuario_id' => $usuario->id,
             'tipo_documento' => $datos['tipo_documento'],
             'nombre_archivo' => mb_substr(
-                $archivo->getClientOriginalName(), 0, 255
+                $archivo->getClientOriginalName(),
+                0,
+                255
             ),
             'ruta_archivo' => $ruta,
-            'tipo_mime' => $archivo->getMimeType() ?? 'application/octet-stream',
+            'tipo_mime' => $archivo->getMimeType()
+                ?? 'application/octet-stream',
             'tamano_bytes' => $archivo->getSize(),
             'estado_verificacion' => 'pendiente',
         ]);
+
     } catch (\Throwable $e) {
         Storage::disk('public')->delete($ruta);
         throw $e;
@@ -153,6 +181,7 @@ public function subirDocumento(Request $request)
         'documento' => $documento,
     ], 201);
 }
+
 
 
     // CONSULTAR PERFIL Y ESTADO DE VERIFICACION
