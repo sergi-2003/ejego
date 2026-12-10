@@ -54,6 +54,10 @@ RUN composer dump-autoload --optimize --no-dev --no-interaction \
        storage/logs \
        bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache
+Add-Content -Path Dockerfile -Encoding ascii -Value @'
 
+# Limites de subida para documentos de conductores
+RUN printf "upload_max_filesize=20M\npost_max_size=25M\nmax_file_uploads=20\nmemory_limit=256M\n" > "$PHP_INI_DIR/conf.d/zz-uploads.ini"
+'@
 # Iniciar FrankenPHP sin ejecutar migraciones
 CMD ["sh", "-c", "SERVER_NAME=:${PORT:-8080} exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]
