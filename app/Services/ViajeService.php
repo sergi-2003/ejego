@@ -17,7 +17,7 @@ class ViajeService
     private const OFERTA_VIGENCIA_SEGUNDOS = 600;
 
     /** Radio (km) para ofrecer viajes a un conductor. */
-    private const RADIO_KM = 5;
+    private const RADIO_KM = 105;
 
     /** Tarifa provisional de la oferta (antes estaba escrita a mano en 2000). */
     private const TARIFA_OFERTADA = 2000;
