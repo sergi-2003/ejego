@@ -1,3 +1,4 @@
+```php
 <?php
 
 use Illuminate\Http\Request;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\ServicioController;
 use App\Http\Controllers\Api\TarifaController;
 use App\Http\Controllers\Api\ConductorController;
 use App\Http\Controllers\Api\WhatsAppWebhookController;
+use App\Http\Controllers\GeocodeController;
 
 
 // ==========================================
@@ -103,7 +105,7 @@ Route::middleware('auth:sanctum')->group(function () {
     ]);
 
 
-    // OFERTAS DEL CONDUCTOR  (NUEVO)
+    // OFERTAS DEL CONDUCTOR
     Route::get('/conductor/ofertas', [
         ServicioController::class,
         'ofertas'
@@ -125,6 +127,21 @@ Route::middleware('auth:sanctum')->group(function () {
         ConductorController::class,
         'registrarVehiculo'
     ]);
+
+
+    // ==========================================
+    // GOOGLE PLACES - GEOCODIFICACIÓN
+    // ==========================================
+
+    Route::get('/geocode/buscar', [
+        GeocodeController::class,
+        'buscar'
+    ])->middleware('throttle:geo');
+
+    Route::get('/geocode/detalle', [
+        GeocodeController::class,
+        'detalle'
+    ])->middleware('throttle:geo-detalle');
 
 });
 
