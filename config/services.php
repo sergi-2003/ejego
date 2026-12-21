@@ -42,4 +42,8 @@ return [
 
 ],
 
+'google_places' => [
+    'key' => env('GOOGLE_PLACES_KEY'),
+],
+
 ];
