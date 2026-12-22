@@ -40,7 +40,7 @@ class GooglePlaces
                 'includedRegionCodes' => ['co'],
                 'locationBias'        => ['circle' => [
                     'center'       => ['latitude' => $lat, 'longitude' => $lng],
-                    'radiusMeters' => 30000.0,
+                    'radius' => 30000.0,
                 ]],
             ]);
 
