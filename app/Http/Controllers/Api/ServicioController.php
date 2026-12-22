@@ -134,6 +134,29 @@ class ServicioController extends Controller
         }
     }
 
+    /** El conductor asignado inicia el recorrido (pasajero a bordo). */
+    public function iniciar(Request $request, int $servicio)
+    {
+        return $this->cambiarEstado($request, $servicio, 'aceptado', 'en_curso');
+    }
+
+    /** El conductor asignado finaliza el recorrido. */
+    public function finalizar(Request $request, int $servicio)
+    {
+        return $this->cambiarEstado($request, $servicio, 'en_curso', 'finalizado');
+    }
+
+    private function cambiarEstado(Request $request, int $id, string $desde, string $hasta)
+    {
+        $propio = fn () => \App\Models\Viaje::where('id', $id)
+            ->where('conductor_id', $request->user()->id);
+
+        $cambiado = $propio()->where('estado', $desde)->update(['estado' => $hasta]);
+        $ok = $cambiado > 0 || $propio()->where('estado', $hasta)->exists();
+
+        return response()->json(['ok' => $ok], $ok ? 200 : 409);
+    }
+
     /**
      * Cancelar un viaje.
      */
@@ -199,6 +222,8 @@ class ServicioController extends Controller
                     if ($viaje) {
                         $fila['origen_latitud'] = (float) $viaje->origen_latitud;
                         $fila['origen_longitud'] = (float) $viaje->origen_longitud;
+                        $fila['destino_latitud'] = (float) $viaje->destino_latitud;
+                        $fila['destino_longitud'] = (float) $viaje->destino_longitud;
                     }
                     return $fila;
                 })->values(),
