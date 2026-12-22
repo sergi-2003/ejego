@@ -193,7 +193,15 @@ class ServicioController extends Controller
 
             return response()->json([
                 'ok' => true,
-                'ofertas' => $ofertas,
+                'ofertas' => collect($ofertas)->map(function ($oferta) {
+                    $fila = collect($oferta)->toArray();
+                    $viaje = \App\Models\Viaje::find($fila['viaje_id'] ?? null);
+                    if ($viaje) {
+                        $fila['origen_latitud'] = (float) $viaje->origen_latitud;
+                        $fila['origen_longitud'] = (float) $viaje->origen_longitud;
+                    }
+                    return $fila;
+                })->values(),
             ], 200);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
