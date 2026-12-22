@@ -126,6 +126,16 @@ Route::middleware('auth:sanctum')->group(function () {
         'registrarVehiculo'
     ]);
 
+        Route::post('/servicios/{servicio}/iniciar', [
+        ServicioController::class,
+        'iniciar'
+    ])->whereNumber('servicio');
+
+    Route::post('/servicios/{servicio}/finalizar', [
+        ServicioController::class,
+        'finalizar'
+    ])->whereNumber('servicio');
+
 
     // ==========================================
     // GOOGLE PLACES - GEOCODIFICACIÓN
