@@ -91,9 +91,26 @@ class ServicioController extends Controller
                 $servicio
             );
 
+            $datos = $viaje instanceof \Illuminate\Contracts\Support\Arrayable
+                ? $viaje->toArray()
+                : (array) $viaje;
+
+            // La posición solo se comparte mientras el viaje está en marcha
+            if (in_array($datos['estado'] ?? null, ['aceptado', 'en_curso'], true)
+                && !empty($datos['conductor_id'])
+                && !empty($datos['conductor'])) {
+
+                $pos = UbicacionConductor::where('usuario_id', $datos['conductor_id'])->first();
+
+                if ($pos) {
+                    $datos['conductor']['latitud'] = (float) $pos->latitud;
+                    $datos['conductor']['longitud'] = (float) $pos->longitud;
+                }
+            }
+
             return response()->json([
                 'ok' => true,
-                'viaje' => $viaje,
+                'viaje' => $datos,
             ], 200);
 
         } catch (Throwable $e) {
@@ -160,7 +177,7 @@ class ServicioController extends Controller
     }
 
     /* =====================================================================
-     |  OFERTAS DEL CONDUCTOR (NUEVO)
+     |  OFERTAS DEL CONDUCTOR
      * ===================================================================== */
 
     /**
