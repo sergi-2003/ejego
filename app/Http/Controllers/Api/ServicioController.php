@@ -30,6 +30,11 @@ class ServicioController extends Controller
             'ok' => true,
             'mensaje' => 'Viajes consultados correctamente.',
             'viajes' => $viajes,
+            // Conectados que reportaron ubicación en los últimos 2 minutos
+            'conductores_en_linea' => UbicacionConductor::where('disponible', true)
+                ->where('ultima_actualizacion', '>=', now()->subMinutes(2))
+                ->where('usuario_id', '!=', $request->user()->id)
+                ->count(),
         ], 200);
     }
 
