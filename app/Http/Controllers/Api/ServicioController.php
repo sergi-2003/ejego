@@ -85,6 +85,18 @@ class ServicioController extends Controller
      */
     public function show(Request $request, int $servicio)
     {
+        // El conductor asignado puede consultar el estado (p. ej. si el pasajero cancela)
+        $comoConductor = \App\Models\Viaje::where('id', $servicio)
+            ->where('conductor_id', $request->user()->id)
+            ->first();
+
+        if ($comoConductor) {
+            return response()->json([
+                'ok' => true,
+                'viaje' => $comoConductor,
+            ], 200);
+        }
+
         try {
             $viaje = $this->viajeService->obtenerViaje(
                 $request->user(),
