@@ -95,16 +95,31 @@ class ServicioController extends Controller
                 ? $viaje->toArray()
                 : (array) $viaje;
 
-            // La posición solo se comparte mientras el viaje está en marcha
+            // Conductor, vehículo y posición: solo mientras el viaje está en marcha
             if (in_array($datos['estado'] ?? null, ['aceptado', 'en_curso'], true)
-                && !empty($datos['conductor_id'])
-                && !empty($datos['conductor'])) {
+                && !empty($datos['conductor_id'])) {
 
-                $pos = UbicacionConductor::where('usuario_id', $datos['conductor_id'])->first();
+                $conductor = $request->user()->newQuery()->find($datos['conductor_id']);
 
-                if ($pos) {
-                    $datos['conductor']['latitud'] = (float) $pos->latitud;
-                    $datos['conductor']['longitud'] = (float) $pos->longitud;
+                if ($conductor) {
+                    $vehiculo = $conductor->vehiculos()->where('activo', true)->first();
+
+                    $datos['conductor'] = array_merge(
+                        collect($datos['conductor'] ?? [])->toArray(),
+                        [
+                            'nombres' => $conductor->nombres,
+                            'apellidos' => $conductor->apellidos,
+                            'celular' => $conductor->celular,
+                            'vehiculo' => $vehiculo?->only(['marca', 'modelo', 'color', 'placa']),
+                        ]
+                    );
+
+                    $pos = UbicacionConductor::where('usuario_id', $datos['conductor_id'])->first();
+
+                    if ($pos) {
+                        $datos['conductor']['latitud'] = (float) $pos->latitud;
+                        $datos['conductor']['longitud'] = (float) $pos->longitud;
+                    }
                 }
             }
 
@@ -254,10 +269,16 @@ class ServicioController extends Controller
                 $oferta
             );
 
+            // Datos de contacto del pasajero: solo se envían al aceptar
+            $registro = \App\Models\Viaje::find(data_get($viaje, 'id'));
+            $pasajeroId = data_get($registro, 'pasajero_id') ?? data_get($registro, 'usuario_id');
+            $pasajero = $pasajeroId ? $request->user()->newQuery()->find($pasajeroId) : null;
+
             return response()->json([
                 'ok' => true,
                 'mensaje' => 'Servicio aceptado correctamente.',
                 'viaje' => $viaje,
+                'pasajero' => $pasajero?->only(['nombres', 'apellidos', 'celular']),
             ], 200);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
