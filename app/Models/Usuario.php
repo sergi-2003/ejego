@@ -44,6 +44,11 @@ class Usuario extends Authenticatable
     return $this->hasMany(Vehiculo::class, 'usuario_id');
 }
 
+public function dispositivosFcm()
+{
+    return $this->hasMany(DispositivoFcm::class, 'usuario_id');
+}
+
 public function ubicacionConductor()
 {
     return $this->hasOne(UbicacionConductor::class, 'usuario_id');

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\TarifaController;
 use App\Http\Controllers\Api\ConductorController;
 use App\Http\Controllers\Api\WhatsAppWebhookController;
 use App\Http\Controllers\GeocodeController;
+use App\Http\Controllers\Api\DispositivoFcmController;
 
 
 // ==========================================
@@ -26,6 +27,12 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
+// DISPOSITIVOS FCM
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/dispositivos-fcm', [DispositivoFcmController::class, 'index']);
+    Route::post('/dispositivos-fcm', [DispositivoFcmController::class, 'store']);
+    Route::delete('/dispositivos-fcm', [DispositivoFcmController::class, 'destroy']);
+});
 
 // ==========================================
 // RUTAS PROTEGIDAS DE EJEGO
