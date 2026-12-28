@@ -10,6 +10,13 @@ use Kreait\Firebase\Messaging\CloudMessage;
 
 class NotificacionPushService
 {
+    /** Canal de Android (y por tanto el audio) según el tipo de aviso. */
+    private const CANALES = [
+        'nueva_oferta' => 'ejego_nuevo_servicio',
+        'viaje_aceptado' => 'ejego_conductor_asignado',
+        'viaje_cancelado' => 'ejego_servicio_cancelado',
+    ];
+
     public function __construct(private Messaging $messaging) {}
 
     public function enviarAUsuario(Usuario $usuario, string $titulo, string $mensaje, array $datos = []): array
@@ -25,7 +32,12 @@ class NotificacionPushService
 
             $payload = [
                 'notification' => ['title' => $titulo, 'body' => $mensaje],
-                'android' => ['priority' => 'high'],
+                'android' => [
+                    'priority' => 'high',
+                    'notification' => [
+                        'channel_id' => self::CANALES[$datos['tipo'] ?? ''] ?? 'ejego_general',
+                    ],
+                ],
             ];
 
             if ($datos !== []) {

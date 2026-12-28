@@ -499,6 +499,12 @@ class ViajeService
             $viaje->estado = 'cancelado';
             $viaje->save();
 
+            // Conductores con oferta pendiente, antes de retirarla.
+            $conOferta = $viaje->ofertas()
+                ->where('estado', 'pendiente')
+                ->pluck('conductor_id')
+                ->all();
+
             $viaje->ofertas()
                 ->where('estado', 'pendiente')
                 ->update([
@@ -506,16 +512,16 @@ class ViajeService
                     'fecha_respuesta' => Carbon::now(),
                 ]);
 
-            // Avisar a la otra persona del viaje.
+            // Avisar al conductor asignado (o al pasajero) y a quienes tenían la oferta.
             $otroId = (int) $viaje->pasajero_id === (int) $usuario->id
                 ? $viaje->conductor_id
                 : $viaje->pasajero_id;
 
-            if ($otroId) {
-                DB::afterCommit(function () use ($otroId, $viaje) {
-                    $destinatario = Usuario::find($otroId);
+            $ids = array_values(array_unique(array_filter([...$conOferta, $otroId])));
 
-                    if ($destinatario) {
+            if ($ids !== []) {
+                DB::afterCommit(function () use ($ids, $viaje) {
+                    foreach (Usuario::whereIn('id', $ids)->get() as $destinatario) {
                         $this->notificacionPush->enviarAUsuario(
                             $destinatario,
                             'Servicio cancelado',
