@@ -8,11 +8,16 @@ use App\Models\UbicacionConductor;
 use App\Models\SancionConductor;
 use App\Models\OfertaViaje;
 use Illuminate\Support\Facades\DB;
+use App\Services\NotificacionPushService;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class ViajeService
 {
+
+    public function __construct(
+        private NotificacionPushService $notificacionPush
+    ) {}
     /** Segundos que una oferta permanece vigente para el conductor. */
     private const OFERTA_VIGENCIA_SEGUNDOS = 600;
 
@@ -66,6 +71,10 @@ class ViajeService
                 self::RADIO_KM
             );
 
+            // Guardar los conductores que recibirán una notificación
+            // después de que la transacción se confirme.
+            $conductoresNotificar = [];
+
             // Generar una oferta para cada conductor elegible.
             foreach ($conductores as $ubicacion) {
 
@@ -95,6 +104,32 @@ class ViajeService
                     'fecha_oferta' => Carbon::now(),
                     'fecha_respuesta' => null,
                 ]);
+
+                $conductoresNotificar[] = (int) $conductor->id;
+            }
+
+            // Enviar las notificaciones únicamente después de confirmar
+            // la creación del viaje y sus ofertas.
+            if ($conductoresNotificar !== []) {
+                $idsConductores = array_values(array_unique($conductoresNotificar));
+
+                DB::afterCommit(function () use ($idsConductores, $viaje) {
+                    $destinatarios = Usuario::whereIn('id', $idsConductores)->get();
+
+                    foreach ($destinatarios as $destinatario) {
+                        $this->notificacionPush->enviarAUsuario(
+                            $destinatario,
+                            '¡Nuevo viaje disponible!',
+                            'Hay un pasajero solicitando un servicio cerca de ti.',
+                            [
+                                'tipo' => 'nueva_oferta',
+                                'viaje_id' => (string) $viaje->id,
+                                'titulo' => '¡Nuevo viaje disponible!',
+                                'mensaje' => 'Tienes una nueva oferta de viaje.',
+                            ]
+                        );
+                    }
+                });
             }
 
             return $viaje->load('pasajero');
@@ -288,7 +323,24 @@ class ViajeService
             ]);
         }
 
-        return $resultado['viaje'];
+        $viaje = $resultado['viaje'];
+
+        // La transacción ya terminó correctamente; ahora avisamos al pasajero.
+        if ($viaje->pasajero) {
+            $this->notificacionPush->enviarAUsuario(
+                $viaje->pasajero,
+                '¡Tu conductor está confirmado!',
+                'Un conductor ha aceptado tu solicitud. Prepárate para tu viaje.',
+                [
+                    'tipo' => 'viaje_aceptado',
+                    'viaje_id' => (string) $viaje->id,
+                    'titulo' => '¡Tu conductor está confirmado!',
+                    'mensaje' => 'Un conductor ha aceptado tu solicitud.',
+                ]
+            );
+        }
+
+        return $viaje;
     }
 
     /**
@@ -378,6 +430,20 @@ class ViajeService
                 'fecha_oferta' => Carbon::now(),
                 'fecha_respuesta' => null,
             ]);
+
+            // Este método se ejecuta al conectar el conductor, fuera
+            // de una transacción de creación de viaje.
+            $this->notificacionPush->enviarAUsuario(
+                $conductor,
+                '¡Nuevo viaje disponible!',
+                'Hay un pasajero esperando un conductor cerca de ti.',
+                [
+                    'tipo' => 'nueva_oferta',
+                    'viaje_id' => (string) $viaje->id,
+                    'titulo' => '¡Nuevo viaje disponible!',
+                    'mensaje' => 'Tienes una nueva oferta de viaje.',
+                ]
+            );
         }
     }
 
@@ -439,6 +505,29 @@ class ViajeService
                     'estado' => 'retirada',
                     'fecha_respuesta' => Carbon::now(),
                 ]);
+
+            // Avisar a la otra persona del viaje.
+            $otroId = (int) $viaje->pasajero_id === (int) $usuario->id
+                ? $viaje->conductor_id
+                : $viaje->pasajero_id;
+
+            if ($otroId) {
+                DB::afterCommit(function () use ($otroId, $viaje) {
+                    $destinatario = Usuario::find($otroId);
+
+                    if ($destinatario) {
+                        $this->notificacionPush->enviarAUsuario(
+                            $destinatario,
+                            'Servicio cancelado',
+                            'El viaje fue cancelado.',
+                            [
+                                'tipo' => 'viaje_cancelado',
+                                'viaje_id' => (string) $viaje->id,
+                            ]
+                        );
+                    }
+                });
+            }
 
             return $viaje->fresh();
         });

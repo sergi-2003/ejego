@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\ViajeService;
+use App\Services\NotificacionPushService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\SancionConductor;
@@ -184,9 +185,39 @@ class ServicioController extends Controller
             ->where('conductor_id', $request->user()->id);
 
         $cambiado = $propio()->where('estado', $desde)->update(['estado' => $hasta]);
+
+        // Avisar al pasajero solo cuando el estado realmente cambió.
+        if ($cambiado > 0) {
+            $this->avisarPasajero($id, $hasta);
+        }
+
         $ok = $cambiado > 0 || $propio()->where('estado', $hasta)->exists();
 
         return response()->json(['ok' => $ok], $ok ? 200 : 409);
+    }
+
+    /** Notificación al pasajero cuando el viaje comienza o finaliza. */
+    private function avisarPasajero(int $viajeId, string $estado): void
+    {
+        $viaje = \App\Models\Viaje::find($viajeId);
+
+        if (!$viaje?->pasajero) {
+            return;
+        }
+
+        [$titulo, $texto] = $estado === 'en_curso'
+            ? ['Tu viaje comenzó', 'Vas camino a tu destino.']
+            : ['Viaje finalizado', 'Gracias por viajar con EJEGO.'];
+
+        app(NotificacionPushService::class)->enviarAUsuario(
+            $viaje->pasajero,
+            $titulo,
+            $texto,
+            [
+                'tipo' => 'viaje_' . $estado,
+                'viaje_id' => (string) $viajeId,
+            ]
+        );
     }
 
     /**
