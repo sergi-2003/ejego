@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ViajeService;
 use App\Services\NotificacionPushService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use App\Models\SancionConductor;
 use App\Models\UbicacionConductor;
@@ -165,6 +166,31 @@ class ServicioController extends Controller
                 'mensaje' => 'No fue posible consultar el viaje.',
             ], 500);
         }
+    }
+
+    /** El conductor asignado avisa que llegó al punto de recogida. */
+    public function llegue(Request $request, int $servicio)
+    {
+        $viaje = \App\Models\Viaje::where('id', $servicio)
+            ->where('conductor_id', $request->user()->id)
+            ->where('estado', 'aceptado')
+            ->first();
+
+        if (!$viaje) {
+            return response()->json(['ok' => false], 409);
+        }
+
+        // Cache::add evita repetir el aviso del mismo viaje.
+        if ($viaje->pasajero && Cache::add('llegue_viaje_' . $viaje->id, true, now()->addDay())) {
+            app(NotificacionPushService::class)->enviarAUsuario(
+                $viaje->pasajero,
+                'Tu conductor llegó',
+                'Te espera en el punto de recogida.',
+                ['tipo' => 'conductor_llego', 'viaje_id' => (string) $viaje->id]
+            );
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     /** El conductor asignado inicia el recorrido (pasajero a bordo). */

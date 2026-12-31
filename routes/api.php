@@ -176,3 +176,5 @@ Route::post('/webhook/whatsapp', [
     WhatsAppWebhookController::class,
     'recibir'
 ]);
+
+Route::post('/servicios/{servicio}/llegue', [\App\Http\Controllers\Api\ServicioController::class, 'llegue'])->middleware('auth:sanctum')->whereNumber('servicio');
