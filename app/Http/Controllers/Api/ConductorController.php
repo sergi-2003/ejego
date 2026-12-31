@@ -120,12 +120,11 @@ public function subirDocumento(Request $request)
     ]);
 
     $archivo = $request->file('archivo');
-
-    // Guardar el archivo en el disco público privado del servidor.
-    $ruta = $archivo->store(
-        'documentos_conductor/' . $usuario->id,
-        'public'
-    );
+ // Guardar primero el nuevo archivo.
+$nuevaRuta = $archivo->store(
+    'documentos_conductor/' . $usuario->id,
+    'private'
+);
 
     // DIAGNÓSTICO: comprobar dónde y cómo se guardó.
     \Illuminate\Support\Facades\Log::info(
@@ -135,16 +134,16 @@ public function subirDocumento(Request $request)
             'proceso' => getmypid(),
             'usuario_id' => $usuario->id,
             'tipo_documento' => $datos['tipo_documento'],
-            'disco' => config('filesystems.disks.public.root'),
+            'disco' => config('filesystems.disks.private.root'),
             'ruta_guardada' => $ruta,
             'archivo_temporal_existe' => is_file(
                 $archivo->getRealPath()
             ),
             'archivo_guardado_existe' => $ruta
-                ? Storage::disk('public')->exists($ruta)
+                ? Storage::disk('private')->exists($ruta)
                 : false,
             'ruta_absoluta' => $ruta
-                ? Storage::disk('public')->path($ruta)
+                ? Storage::disk('private')->path($ruta)
                 : null,
         ]
     );
@@ -172,7 +171,7 @@ public function subirDocumento(Request $request)
         ]);
 
     } catch (\Throwable $e) {
-        Storage::disk('public')->delete($ruta);
+        Storage::disk('private')->delete($ruta);
         throw $e;
     }
 
@@ -293,10 +292,10 @@ public function corregirDocumento(Request $request, $id)
     $archivo = $request->file('archivo');
 
     // Guardar primero el nuevo archivo.
-    $nuevaRuta = $archivo->store(
-        'documentos_conductor/' . $usuario->id,
-        'public'
-    );
+ $nuevaRuta = $archivo->store(
+    'documentos_conductor/' . $usuario->id,
+    'private'
+);
 
     if (!$nuevaRuta) {
         return response()->json([
@@ -326,13 +325,13 @@ public function corregirDocumento(Request $request, $id)
 
     } catch (\Throwable $e) {
         // Si falla la actualización, eliminar el archivo nuevo.
-        Storage::disk('public')->delete($nuevaRuta);
+        Storage::disk('private')->delete($nuevaRuta);
         throw $e;
     }
 
     // Eliminar el archivo anterior solamente después de guardar el nuevo.
     if ($rutaAnterior && $rutaAnterior !== $nuevaRuta) {
-        Storage::disk('public')->delete($rutaAnterior);
+        Storage::disk('private')->delete($rutaAnterior);
     }
 
     return response()->json([

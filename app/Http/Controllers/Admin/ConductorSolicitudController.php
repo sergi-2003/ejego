@@ -73,7 +73,7 @@ class ConductorSolicitudController extends Controller
     }
 
     $documento = DocumentoConductor::findOrFail($id);
-    $disco = Storage::disk('public');
+    $disco = Storage::disk('private');
 
     if (!$disco->exists($documento->ruta_archivo)) {
         abort(404, 'No se encontró el archivo.');
