@@ -15,6 +15,7 @@ class NotificacionPushService
         'nueva_oferta' => 'ejego_nuevo_servicio',
         'viaje_aceptado' => 'ejego_conductor_asignado',
         'viaje_cancelado' => 'ejego_servicio_cancelado',
+        'conductor_llego' => 'ejego_conductor_llego',
     ];
 
     public function __construct(private Messaging $messaging) {}
